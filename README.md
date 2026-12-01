@@ -1,0 +1,142 @@
+# paulirain
+
+A "Matrix"-style rain of Pauli letters for LaTeX/TikZ. Columns of `X`, `Y`, `Z` fall down. Each
+stream has a dark head and a tail that fades upwards. Some tail letters are drawn as small Bloch
+spheres, each showing the axis of its Pauli operator: X orange, Y green, Z blue.
+No two spheres touch, not even diagonally.
+
+![preview](preview.png)
+
+The pattern comes from a fixed seed, so every build draws the same picture. Change `seed` to get
+another pattern.
+
+## Installation
+
+The package is the single file `paulirain.sty`. Either copy it next to your document, or make it
+visible to every document on the machine by cloning this repository into your TEXMFHOME:
+
+```sh
+git clone <repository-url> "$(kpsewhich -var-value=TEXMFHOME)/tex/latex/paulirain"
+```
+
+`kpsewhich paulirain.sty` then prints the path of the package.
+
+Requirements: TikZ and `tikz-3dplot`, which are both in TeX Live. The engine must be pdfLaTeX or
+LuaLaTeX, because the package uses the expl3 random numbers.
+
+## Usage
+
+```latex
+\usepackage{paulirain}
+
+% a picture of its own (a box of the given size)
+\paulirainpicture[width=90mm, height=70mm]
+
+% inside an existing tikzpicture: the rain fills width x height, top left corner at (0,0)
+\begin{tikzpicture}
+  \paulirain[width=12cm, height=4cm, seed=7, spheres=0.35]
+\end{tikzpicture}
+```
+
+Use `\paulirain` inside a `scope` to place the rain, for example on a beamer title page:
+
+```latex
+\begin{scope}[shift={(8cm,-2cm)}]
+  \paulirain[width=89.5mm, height=70.5mm]
+\end{scope}
+```
+
+`paulirain-demo.tex` shows three variants: the default, another seed with more spheres, and all
+four Paulis in blue. Build it with `pdflatex paulirain-demo.tex`.
+
+`paulirain-beamer-demo.tex` is a two-slide beamer deck with an animated rain on the title page
+(see [Animation](#animation)). Build it with `latexmk -pdf paulirain-beamer-demo.tex`.
+
+## Animation
+
+`\paulirainanimation` draws a rain that loops forever. It uses the `animate` package, which you
+load yourself:
+
+```latex
+\usepackage{animate}
+\usepackage{paulirain}
+...
+\paulirainanimation[width=86mm, height=82mm, fps=10]   % a box of width x height
+```
+
+The animation runs on JavaScript in the PDF:
+
+| Viewer | Result |
+|---|---|
+| Acrobat Reader, PDF-XChange, Foxit, Firefox ≥ 130 (built-in viewer) | plays and loops |
+| Okular | partly; test before the talk |
+| pdfpc, Preview, evince, Chrome's built-in viewer | the first frame as a still picture |
+
+The animated rain uses its own algorithm, so it does not match the still `\paulirain` with the
+same seed. Letters stay in fixed cells, and the streams move down over them one row per frame like
+a light. The spheres are part of the rain: each sphere belongs to a stream, sits at a fixed
+distance behind its head and falls with it. Like the letters of the stream, it shows the Pauli of
+the cell it passes, so its axis changes from frame to frame. All streams fall at the same
+speed, so the package checks the no-touch rule once, for the offsets modulo the loop length, and
+then no two spheres touch in any frame. After
+P = rows + 1 + `max length` frames every stream is back at its start, so the loop has no seam
+(29 frames for 70.5 mm height). All other keys work as for `\paulirain`.
+
+| Command / key | Meaning |
+|---|---|
+| `\paulirainanimation[keys]` | the looping animation, a box of `width` × `height` |
+| `\paulirainframe[keys]` | one frame inside a `tikzpicture`, top left corner at (0,0) |
+| `frame` (default `0`) | frame number for `\paulirainframe` |
+| `fps` (default `10`) | frames per second for `\paulirainanimation` |
+
+Inside a `remember picture, overlay` tikzpicture (a beamer title page), typeset the animation into a
+box first. Otherwise its frames inherit `overlay` and lose their size:
+
+```latex
+\newsavebox\rainbox
+...
+\sbox\rainbox{\paulirainanimation[width=89.5mm, height=70.5mm]}%
+\begin{tikzpicture}[remember picture, overlay]
+  \node[anchor=north west, inner sep=0] at (...) {\usebox\rainbox};
+\end{tikzpicture}
+```
+
+`paulirain-beamer-demo.tex` places the animation on its title page this way.
+
+## Keys
+
+| Key | Default | Meaning |
+|---|---|---|
+| `seed` | `2026` | seed of the random pattern |
+| `width`, `height` | `90mm`, `70mm` | size of the area; content outside is clipped |
+| `dx`, `dy` | `4.6mm`, `4.4mm` | column and row pitch |
+| `jitter` | `0.3mm` | random horizontal shift of each column |
+| `letters` | `XYZ` | letters to draw from, e.g. `IXYZ` (`I` gets a sphere without an axis) |
+| `min length`, `max length` | `4`, `11` | letters per stream |
+| `double streams` | `0.33` | share of columns with two streams |
+| `spheres` | `0.22` | chance that a tail letter becomes a sphere (fewer appear, because spheres may not touch) |
+| `sphere scale` | `0.5` | sphere radius = 0.45 cm × scale |
+| `sphere min opacity`, `sphere max opacity` | `0.3`, `0.55` | sphere opacity, from the end of the tail to the head |
+| `color` | `paulirain` | colour of the tail letters |
+| `head color` | `paulirain!60!black` | colour of the head letter |
+| `font` | `\ttfamily\bfseries` | font of the letters |
+
+## Colours
+
+| Colour | Value | Use |
+|---|---|---|
+| `paulirain` | RGB 0, 136, 58 (LMU green) | letters |
+| `paulirainX` | `#E69F00` (orange) | X axis |
+| `paulirainY` | `#009E73` (green) | Y axis |
+| `paulirainZ` | `#0072B2` (blue) | Z axis |
+
+To change a colour, redefine it after loading the package, e.g.
+`\definecolor{paulirain}{HTML}{0F1987}`.
+
+## How it works
+
+For each column the package picks one or two streams. Each stream has a head row (which may lie
+below the area) and a length. Going up from the head, the letters fade linearly. A letter in the
+tail becomes a sphere with probability `spheres`, unless a sphere already sits in one of the eight
+neighbouring cells. The spheres use the projection `\tdplotsetmaincoords{70}{115}`; the package
+sets it only locally, so your own `tikz-3dplot` settings stay unchanged.

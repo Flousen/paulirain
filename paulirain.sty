@@ -1,0 +1,514 @@
+% paulirain.sty -- "Matrix"-style rain of Pauli letters, some drawn as small Bloch spheres.
+%
+% Columns of letters (default X, Y, Z) fall down; each stream has a dark head and a tail that fades
+% upwards. Some letters are replaced by a small Bloch sphere with the axis of that Pauli operator.
+% No two spheres touch, not even diagonally. The pattern comes from a fixed seed, so it is the same
+% on every build; change `seed` for another pattern.
+%
+%   \usepackage{paulirain}
+%   \paulirainpicture[width=90mm, height=70mm]      % a picture of its own (a box)
+%   \paulirain[width=90mm, height=70mm, seed=7]     % inside a tikzpicture, top left corner at (0,0)
+%
+% Keys (defaults in brackets):
+%   seed [2026]  width [90mm]  height [70mm]  dx [4.6mm] dy [4.4mm] (column and row pitch)
+%   jitter [0.3mm] (random horizontal shift of a column)  letters [XYZ]
+%   min length [4]  max length [11] (letters per stream)  double streams [0.33] (share of columns
+%   with two streams)  spheres [0.22] (chance that a tail letter becomes a sphere)
+%   sphere scale [0.5] (sphere radius 0.45cm * scale)  sphere min opacity [0.3]  sphere max opacity [0.55]
+%   color [paulirain] (tail)  head color [paulirain!60!black]  font [\ttfamily\bfseries]
+%
+% Animation (own algorithm: letters stay in fixed cells, streams move down one row per frame,
+% spheres fall with their stream and never touch; the loop has P = rows + 1 + max length frames
+% and no seam):
+%   \paulirainframe[frame=5, ...]                  % one frame, inside a tikzpicture
+%   \paulirainanimation[fps=10, ...]               % looping animation; needs \usepackage{animate}
+% Extra keys: frame [0]  fps [10]. The animated rain does not match the still \paulirain.
+% Colours: paulirain (LMU green), paulirainX/Y/Z (axes; orange, green, blue).
+% Redefine them with \definecolor after loading the package.
+% Needs pdfTeX or LuaTeX (random numbers of expl3).
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesExplPackage{paulirain}{2026-12-01}{0.1}{Matrix rain of Pauli letters with Bloch spheres}
+\RequirePackage{tikz}
+\RequirePackage{tikz-3dplot}
+
+\definecolor{paulirain}{RGB}{0,136,58}
+\definecolor{paulirainX}{HTML}{E69F00}
+\definecolor{paulirainY}{HTML}{009E73}
+\definecolor{paulirainZ}{HTML}{0072B2}
+
+% ---------------------------------------------------------------------------------------------
+% keys
+\int_new:N \l__paulirain_seed_int
+\dim_new:N \l__paulirain_width_dim
+\dim_new:N \l__paulirain_height_dim
+\dim_new:N \l__paulirain_dx_dim
+\dim_new:N \l__paulirain_dy_dim
+\dim_new:N \l__paulirain_jitter_dim
+\int_new:N \l__paulirain_minlen_int
+\int_new:N \l__paulirain_maxlen_int
+\fp_new:N  \l__paulirain_double_fp
+\fp_new:N  \l__paulirain_spheres_fp
+\fp_new:N  \l__paulirain_scale_fp
+\fp_new:N  \l__paulirain_opmin_fp
+\fp_new:N  \l__paulirain_opmax_fp
+\tl_new:N  \l__paulirain_letters_tl
+\tl_new:N  \l__paulirain_color_tl
+\tl_new:N  \l__paulirain_headcolor_tl
+\tl_new:N  \l__paulirain_font_tl
+
+\keys_define:nn { paulirain }
+  {
+    seed              .int_set:N = \l__paulirain_seed_int ,
+    seed              .initial:n = 2026 ,
+    width             .dim_set:N = \l__paulirain_width_dim ,
+    width             .initial:n = 90mm ,
+    height            .dim_set:N = \l__paulirain_height_dim ,
+    height            .initial:n = 70mm ,
+    dx                .dim_set:N = \l__paulirain_dx_dim ,
+    dx                .initial:n = 4.6mm ,
+    dy                .dim_set:N = \l__paulirain_dy_dim ,
+    dy                .initial:n = 4.4mm ,
+    jitter            .dim_set:N = \l__paulirain_jitter_dim ,
+    jitter            .initial:n = 0.3mm ,
+    min~length        .int_set:N = \l__paulirain_minlen_int ,
+    min~length        .initial:n = 4 ,
+    max~length        .int_set:N = \l__paulirain_maxlen_int ,
+    max~length        .initial:n = 11 ,
+    double~streams    .fp_set:N  = \l__paulirain_double_fp ,
+    double~streams    .initial:n = 0.33 ,
+    spheres           .fp_set:N  = \l__paulirain_spheres_fp ,
+    spheres           .initial:n = 0.22 ,
+    sphere~scale      .fp_set:N  = \l__paulirain_scale_fp ,
+    sphere~scale      .initial:n = 0.5 ,
+    sphere~min~opacity .fp_set:N = \l__paulirain_opmin_fp ,
+    sphere~min~opacity .initial:n = 0.3 ,
+    sphere~max~opacity .fp_set:N = \l__paulirain_opmax_fp ,
+    sphere~max~opacity .initial:n = 0.55 ,
+    letters           .tl_set:N  = \l__paulirain_letters_tl ,
+    letters           .initial:n = XYZ ,
+    color             .tl_set:N  = \l__paulirain_color_tl ,
+    color             .initial:n = paulirain ,
+    head~color        .tl_set:N  = \l__paulirain_headcolor_tl ,
+    head~color        .initial:n = paulirain!60!black ,
+    font              .tl_set:N  = \l__paulirain_font_tl ,
+    font              .initial:n = \ttfamily\bfseries ,
+  }
+
+% ---------------------------------------------------------------------------------------------
+% the rain
+\int_new:N  \l__paulirain_ncol_int
+\int_new:N  \l__paulirain_nrow_int
+\int_new:N  \l__paulirain_head_int
+\int_new:N  \l__paulirain_len_int
+\int_new:N  \l__paulirain_r_int
+\fp_new:N   \l__paulirain_x_fp
+\fp_new:N   \l__paulirain_y_fp
+\fp_new:N   \l__paulirain_fade_fp
+\tl_new:N   \l__paulirain_op_tl
+\bool_new:N \l__paulirain_free_bool
+\prop_new:N \l__paulirain_used_prop     % rows taken in the current column
+\prop_new:N \l__paulirain_spheres_prop  % "column,row" of every sphere
+
+\cs_new:Npn \paulirain@font { \l__paulirain_font_tl }
+\cs_new:Npn \paulirain@scale { \fp_use:N \l__paulirain_scale_fp }
+
+\cs_new_protected:Npn \__paulirain_draw:
+  {
+    \sys_gset_rand_seed:n { \l__paulirain_seed_int }
+    \prop_clear:N \l__paulirain_spheres_prop
+    \int_set:Nn \l__paulirain_ncol_int
+      { \fp_eval:n { floor ( \dim_to_fp:n { \l__paulirain_width_dim } / \dim_to_fp:n { \l__paulirain_dx_dim } ) } }
+    \int_set:Nn \l__paulirain_nrow_int
+      { \fp_eval:n { floor ( \dim_to_fp:n { \l__paulirain_height_dim } / \dim_to_fp:n { \l__paulirain_dy_dim } ) + 1 } }
+    \use:x
+      {
+        \exp_not:N \paulirain@begin
+          { \dim_to_decimal:n { \l__paulirain_width_dim } }
+          { \dim_to_decimal:n { \l__paulirain_height_dim } }
+      }
+    \int_step_inline:nnn { 0 } { \l__paulirain_ncol_int - 1 }
+      {
+        \fp_set:Nn \l__paulirain_x_fp
+          {
+            \dim_to_fp:n { \l__paulirain_dx_dim } / 2 + ##1 * \dim_to_fp:n { \l__paulirain_dx_dim }
+            + \dim_to_fp:n { \l__paulirain_jitter_dim } * ( 2 * rand() - 1 )
+          }
+        \prop_clear:N \l__paulirain_used_prop
+        \fp_compare:nNnTF { rand() } < { \l__paulirain_double_fp }
+          { \__paulirain_stream:n {##1} \__paulirain_stream:n {##1} }
+          { \__paulirain_stream:n {##1} }
+      }
+    \paulirain@end
+  }
+
+% one stream in column #1: a head somewhere (maybe below the area) and a tail above it
+\cs_new_protected:Npn \__paulirain_stream:n #1
+  {
+    \int_set:Nn \l__paulirain_head_int { \int_rand:nn { 2 } { \l__paulirain_nrow_int + 2 } }
+    \int_set:Nn \l__paulirain_len_int
+      { \int_rand:nn { \l__paulirain_minlen_int } { \l__paulirain_maxlen_int } }
+    \int_step_inline:nnn { 0 } { \l__paulirain_len_int - 1 }
+      {
+        \int_set:Nn \l__paulirain_r_int { \l__paulirain_head_int - ##1 }
+        \int_compare:nT { 0 <= \l__paulirain_r_int <= \l__paulirain_nrow_int }
+          {
+            \exp_args:NNx \prop_if_in:NnF \l__paulirain_used_prop { \int_use:N \l__paulirain_r_int }
+              { \__paulirain_cell:nn {#1} {##1} }
+          }
+      }
+  }
+
+% one cell: column #1, distance #2 from the head; row in \l__paulirain_r_int
+\cs_new_protected:Npn \__paulirain_cell:nn #1#2
+  {
+    \exp_args:NNx \prop_put:Nnn \l__paulirain_used_prop { \int_use:N \l__paulirain_r_int } { }
+    \fp_set:Nn \l__paulirain_y_fp
+      { - ( 0.5 + \l__paulirain_r_int ) * \dim_to_fp:n { \l__paulirain_dy_dim } }
+    \tl_set:Nx \l__paulirain_op_tl { \tl_rand_item:N \l__paulirain_letters_tl }
+    \fp_set:Nn \l__paulirain_fade_fp { 1 - #2 / \l__paulirain_len_int }
+    \int_compare:nNnTF {#2} = { 0 }
+      { \__paulirain_letter:nn { \l__paulirain_headcolor_tl } { 1 } }
+      {
+        \fp_compare:nNnTF { rand() } < { \l__paulirain_spheres_fp }
+          { \__paulirain_check_free:n {#1} }
+          { \bool_set_false:N \l__paulirain_free_bool }
+        \bool_if:NTF \l__paulirain_free_bool
+          {
+            \exp_args:NNx \prop_put:Nnn \l__paulirain_spheres_prop
+              { #1 , \int_use:N \l__paulirain_r_int } { }
+            \use:x
+              {
+                \exp_not:N \paulirain@sphere
+                  { \fp_eval:n { round ( \l__paulirain_x_fp , 2 ) } }
+                  { \fp_eval:n { round ( \l__paulirain_y_fp , 2 ) } }
+                  { \l__paulirain_op_tl }
+                  { \fp_eval:n { round ( \l__paulirain_opmin_fp
+                      + ( \l__paulirain_opmax_fp - \l__paulirain_opmin_fp ) * \l__paulirain_fade_fp , 2 ) } }
+              }
+          }
+          { \__paulirain_letter:nn { \l__paulirain_color_tl } { \l__paulirain_fade_fp } }
+      }
+  }
+
+% a letter at the current cell; #1 colour (expandable), #2 opacity (fp expression)
+\cs_new_protected:Npn \__paulirain_letter:nn #1#2
+  {
+    \use:x
+      {
+        \exp_not:N \paulirain@letter
+          { \fp_eval:n { round ( \l__paulirain_x_fp , 2 ) } }
+          { \fp_eval:n { round ( \l__paulirain_y_fp , 2 ) } }
+          { \l__paulirain_op_tl }
+          { \fp_eval:n { round ( #2 , 2 ) } }
+          { #1 }
+      }
+  }
+
+% is there no sphere in the 3 x 3 neighbourhood of (column #1, current row)?
+\cs_new_protected:Npn \__paulirain_check_free:n #1
+  {
+    \bool_set_true:N \l__paulirain_free_bool
+    \int_step_inline:nnn { -1 } { 1 }
+      {
+        \int_step_inline:nnn { -1 } { 1 }
+          {
+            \exp_args:NNx \prop_if_in:NnT \l__paulirain_spheres_prop
+              { \int_eval:n { #1 + ##1 } , \int_eval:n { \l__paulirain_r_int + ####1 } }
+              { \bool_set_false:N \l__paulirain_free_bool }
+          }
+      }
+  }
+
+\NewDocumentCommand \paulirain { O{} }
+  {
+    \group_begin:
+      \keys_set:nn { paulirain } {#1}
+      \__paulirain_draw:
+    \group_end:
+  }
+
+% ---------------------------------------------------------------------------------------------
+% the animated rain: its own algorithm, independent of the still one above. Letters sit in fixed
+% cells and the streams move down over them one row per frame. Spheres belong to a stream: a sphere
+% sits at a fixed distance k behind the head and falls with it; like a letter it shows the Pauli of
+% the cell it is on, so its axis changes from frame to frame. All streams fall at the same speed,
+% so two spheres keep their row offset modulo P; spheres are therefore placed by their phase
+% (row - frame) mod P, and spheres that do not touch in phase never touch in any frame. All random
+% numbers are drawn in an order that does not depend on the frame, so every frame sees the same
+% streams, letters and spheres. After P = rows + 1 + max length frames, every stream is back where
+% it started: the loop has no seam.
+\int_new:N  \l__paulirain_frame_int
+\tl_new:N   \l__paulirain_fps_tl
+\int_new:N  \l__paulirain_period_int
+\int_new:N  \l__paulirain_da_int
+\int_new:N  \l__paulirain_db_int
+\int_new:N  \l__paulirain_d_int         % distance of the cell from the head of the brighter stream
+\int_new:N  \l__paulirain_phase_int
+\fp_new:N   \l__paulirain_fadea_fp
+\fp_new:N   \l__paulirain_fadeb_fp
+\tl_new:N   \l__paulirain_key_tl
+\tl_new:N   \l__paulirain_k_tl
+\tl_new:N   \l__paulirain_streams_tl
+\prop_new:N \l__paulirain_xpos_prop     % column -> x (pt)
+\prop_new:N \l__paulirain_stream_prop   % column -> {head a}{length a}{head b}{length b}
+\prop_new:N \l__paulirain_letter_prop   % "column,row" -> letter
+\prop_new:N \l__paulirain_sphk_prop     % "column,phase" -> distance k of the sphere from the head
+
+\keys_define:nn { paulirain }
+  {
+    frame .int_set:N = \l__paulirain_frame_int ,
+    frame .initial:n = 0 ,
+    fps   .tl_set:N  = \l__paulirain_fps_tl ,
+    fps   .initial:n = 10 ,
+  }
+
+\msg_new:nnn { paulirain } { animate }
+  { \token_to_str:N \paulirainanimation \ needs~the~animate~package:~add~\token_to_str:N \usepackage{animate}. }
+
+% size of the grid and period of the loop
+\cs_new_protected:Npn \__paulirain_grid:
+  {
+    \int_set:Nn \l__paulirain_ncol_int
+      { \fp_eval:n { floor ( \dim_to_fp:n { \l__paulirain_width_dim } / \dim_to_fp:n { \l__paulirain_dx_dim } ) } }
+    \int_set:Nn \l__paulirain_nrow_int
+      { \fp_eval:n { floor ( \dim_to_fp:n { \l__paulirain_height_dim } / \dim_to_fp:n { \l__paulirain_dy_dim } ) + 1 } }
+    \int_set:Nn \l__paulirain_period_int { \l__paulirain_nrow_int + 1 + \l__paulirain_maxlen_int }
+  }
+
+% pass 1: streams with their spheres, and letters (the same for every frame)
+\cs_new_protected:Npn \__paulirain_setup:
+  {
+    \sys_gset_rand_seed:n { \l__paulirain_seed_int }
+    \prop_clear:N \l__paulirain_xpos_prop
+    \prop_clear:N \l__paulirain_stream_prop
+    \prop_clear:N \l__paulirain_letter_prop
+    \prop_clear:N \l__paulirain_sphk_prop
+    \__paulirain_grid:
+    \int_step_function:nnN { 0 } { \l__paulirain_ncol_int - 1 } \__paulirain_setup_column:n
+  }
+
+\cs_new_protected:Npn \__paulirain_setup_column:n #1
+  {
+    \prop_put:Nnx \l__paulirain_xpos_prop {#1}
+      {
+        \fp_eval:n
+          {
+            round ( \dim_to_fp:n { \l__paulirain_dx_dim } / 2 + #1 * \dim_to_fp:n { \l__paulirain_dx_dim }
+              + \dim_to_fp:n { \l__paulirain_jitter_dim } * ( 2 * rand() - 1 ) , 2 )
+          }
+      }
+    \tl_clear:N \l__paulirain_streams_tl
+    \fp_compare:nNnTF { rand() } < { \l__paulirain_double_fp }
+      { \__paulirain_setup_stream:n {#1} \__paulirain_setup_stream:n {#1} }
+      { \__paulirain_setup_stream:n {#1} \tl_put_right:Nn \l__paulirain_streams_tl { {0} {0} } }
+    \prop_put:NnV \l__paulirain_stream_prop {#1} \l__paulirain_streams_tl
+    \int_step_inline:nnn { 0 } { \l__paulirain_nrow_int }
+      { \prop_put:Nnx \l__paulirain_letter_prop { #1 , ##1 } { \tl_rand_item:N \l__paulirain_letters_tl } }
+  }
+
+% appends {head}{length} of one stream in column #1 (the head runs over 0 ... P-1) and places its
+% spheres: the tail letter at distance k = 1 ... length-1 becomes a sphere with probability
+% `spheres', unless a sphere of this or a neighbouring column touches it in phase
+\cs_new_protected:Npn \__paulirain_setup_stream:n #1
+  {
+    \int_set:Nn \l__paulirain_head_int { \int_rand:nn { 0 } { \l__paulirain_period_int - 1 } }
+    \int_set:Nn \l__paulirain_len_int
+      { \int_rand:nn { \l__paulirain_minlen_int } { \l__paulirain_maxlen_int } }
+    \tl_put_right:Nx \l__paulirain_streams_tl
+      { { \int_use:N \l__paulirain_head_int } { \int_use:N \l__paulirain_len_int } }
+    \int_step_inline:nnn { 1 } { \l__paulirain_len_int - 1 }
+      {
+        \fp_compare:nNnT { rand() } < { \l__paulirain_spheres_fp }
+          {
+            \int_set:Nn \l__paulirain_phase_int
+              { \int_mod:nn { \l__paulirain_head_int - ##1 + \l__paulirain_period_int } { \l__paulirain_period_int } }
+            \__paulirain_check_phase:n {#1}
+            \bool_if:NT \l__paulirain_free_bool
+              {
+                \tl_set:Nx \l__paulirain_key_tl { #1 , \int_use:N \l__paulirain_phase_int }
+                \prop_put:NVn \l__paulirain_sphk_prop \l__paulirain_key_tl {##1}
+              }
+          }
+      }
+  }
+
+% is there no sphere in column #1 +- 1 with phase \l__paulirain_phase_int +- 1 (mod P)?
+\cs_new_protected:Npn \__paulirain_check_phase:n #1
+  {
+    \bool_set_true:N \l__paulirain_free_bool
+    \int_step_inline:nnn { -1 } { 1 }
+      {
+        \int_step_inline:nnn { -1 } { 1 }
+          {
+            \exp_args:NNx \prop_if_in:NnT \l__paulirain_sphk_prop
+              {
+                \int_eval:n { #1 + ##1 } ,
+                \int_mod:nn { \l__paulirain_phase_int + ####1 + \l__paulirain_period_int } { \l__paulirain_period_int }
+              }
+              { \bool_set_false:N \l__paulirain_free_bool }
+          }
+      }
+  }
+
+% pass 2: frame \l__paulirain_frame_int
+\cs_new_protected:Npn \__paulirain_frame:
+  {
+    \__paulirain_setup:
+    \use:x
+      {
+        \exp_not:N \paulirain@begin
+          { \dim_to_decimal:n { \l__paulirain_width_dim } }
+          { \dim_to_decimal:n { \l__paulirain_height_dim } }
+      }
+    \int_step_function:nnN { 0 } { \l__paulirain_ncol_int - 1 } \__paulirain_frame_column:n
+    \paulirain@end
+  }
+
+\cs_new_protected:Npn \__paulirain_frame_column:n #1
+  {
+    \fp_set:Nn \l__paulirain_x_fp { \prop_item:Nn \l__paulirain_xpos_prop {#1} }
+    \int_step_inline:nnn { 0 } { \l__paulirain_nrow_int }
+      {
+        \use:x
+          {
+            \exp_not:N \__paulirain_frame_cell:nnnnnn {#1} {##1}
+              \prop_item:Nn \l__paulirain_stream_prop {#1}
+          }
+      }
+  }
+
+% column #1, row #2, stream a (head #3, length #4), stream b (head #5, length #6; length 0 = none)
+\cs_new_protected:Npn \__paulirain_frame_cell:nnnnnn #1#2#3#4#5#6
+  {
+    \int_set:Nn \l__paulirain_da_int
+      { \int_mod:nn { #3 + \l__paulirain_frame_int - #2 + \l__paulirain_period_int } { \l__paulirain_period_int } }
+    \int_set:Nn \l__paulirain_db_int
+      { \int_mod:nn { #5 + \l__paulirain_frame_int - #2 + \l__paulirain_period_int } { \l__paulirain_period_int } }
+    % the brighter stream wins; -1 = dark; 1 = head
+    \fp_set:Nn \l__paulirain_fadea_fp
+      { ( \l__paulirain_da_int < #4 ) ? ( 1 - \l__paulirain_da_int / max ( #4 , 1 ) ) : -1 }
+    \fp_set:Nn \l__paulirain_fadeb_fp
+      { ( \l__paulirain_db_int < #6 ) ? ( 1 - \l__paulirain_db_int / max ( #6 , 1 ) ) : -1 }
+    \fp_compare:nNnTF { \l__paulirain_fadea_fp } < { \l__paulirain_fadeb_fp }
+      {
+        \fp_set_eq:NN \l__paulirain_fade_fp \l__paulirain_fadeb_fp
+        \int_set_eq:NN \l__paulirain_d_int \l__paulirain_db_int
+      }
+      {
+        \fp_set_eq:NN \l__paulirain_fade_fp \l__paulirain_fadea_fp
+        \int_set_eq:NN \l__paulirain_d_int \l__paulirain_da_int
+      }
+    \fp_compare:nNnF { \l__paulirain_fade_fp } < { 0 }
+      {
+        \int_set:Nn \l__paulirain_r_int {#2}
+        \fp_set:Nn \l__paulirain_y_fp
+          { - ( 0.5 + \l__paulirain_r_int ) * \dim_to_fp:n { \l__paulirain_dy_dim } }
+        \tl_set:Nx \l__paulirain_op_tl { \prop_item:Nn \l__paulirain_letter_prop { #1 , #2 } }
+        % a sphere of the brighter stream at this cell: same phase and same distance from the head
+        \int_set:Nn \l__paulirain_phase_int
+          {
+            \int_mod:nn
+              { \int_mod:nn { #2 - \l__paulirain_frame_int } { \l__paulirain_period_int } + \l__paulirain_period_int }
+              { \l__paulirain_period_int }
+          }
+        \tl_set:Nx \l__paulirain_key_tl { #1 , \int_use:N \l__paulirain_phase_int }
+        \bool_set_false:N \l__paulirain_free_bool  % here: true = draw a sphere
+        \prop_get:NVNT \l__paulirain_sphk_prop \l__paulirain_key_tl \l__paulirain_k_tl
+          {
+            \int_compare:nNnT { \l__paulirain_k_tl } = { \l__paulirain_d_int }
+              { \bool_set_true:N \l__paulirain_free_bool }
+          }
+        \fp_compare:nNnTF { \l__paulirain_fade_fp } = { 1 }
+          { \__paulirain_letter:nn { \l__paulirain_headcolor_tl } { 1 } }
+          {
+            \bool_if:NTF \l__paulirain_free_bool
+              {
+                \use:x
+                  {
+                    \exp_not:N \paulirain@sphere
+                      { \fp_eval:n { round ( \l__paulirain_x_fp , 2 ) } }
+                      { \fp_eval:n { round ( \l__paulirain_y_fp , 2 ) } }
+                      { \l__paulirain_op_tl }
+                      { \fp_eval:n { round ( \l__paulirain_opmin_fp
+                          + ( \l__paulirain_opmax_fp - \l__paulirain_opmin_fp ) * \l__paulirain_fade_fp , 2 ) } }
+                  }
+              }
+              { \__paulirain_letter:nn { \l__paulirain_color_tl } { \l__paulirain_fade_fp } }
+          }
+      }
+  }
+
+\NewDocumentCommand \paulirainframe { O{} }
+  {
+    \group_begin:
+      \keys_set:nn { paulirain } {#1}
+      \__paulirain_frame:
+    \group_end:
+  }
+
+% #1 keys, #2 number of frames, #3 frames per second
+\cs_new_protected:Npn \__paulirain_animate:nnn #1#2#3
+  {
+    \begin{animateinline}[autoplay, loop, poster=first]{#3}
+      \multiframe{#2}{i=0+1}
+        { \begin{tikzpicture} \paulirainframe[#1, frame=\i] \end{tikzpicture} }
+    \end{animateinline}
+  }
+
+\NewDocumentCommand \paulirainanimation { O{} }
+  {
+    \cs_if_exist:NTF \animateinline
+      {
+        \group_begin:
+          \keys_set:nn { paulirain } {#1}
+          \__paulirain_grid:
+          \use:x
+            {
+              \exp_not:N \__paulirain_animate:nnn { \exp_not:n {#1} }
+                { \int_use:N \l__paulirain_period_int } { \exp_not:V \l__paulirain_fps_tl }
+            }
+        \group_end:
+      }
+      { \msg_error:nn { paulirain } { animate } }
+  }
+
+% ---------------------------------------------------------------------------------------------
+% drawing (normal catcodes)
+\ExplSyntaxOff
+
+\newcommand\paulirainpicture[1][]{\begin{tikzpicture}\paulirain[#1]\end{tikzpicture}}
+
+% #1 width, #2 height in pt
+\newcommand\paulirain@begin[2]{%
+  \begin{scope}
+  \path[use as bounding box] (0pt,0pt) rectangle (#1pt,-#2pt);
+  \clip (0pt,0pt) rectangle (#1pt,-#2pt);}
+\newcommand\paulirain@end{\end{scope}}
+
+% #1 x, #2 y (pt), #3 letter, #4 opacity, #5 colour
+\newcommand\paulirain@letter[5]{%
+  \node[text=#5, text opacity=#4, font=\paulirain@font] at (#1pt,#2pt) {#3};}
+
+% #1 x, #2 y (pt), #3 Pauli letter (axis; none for other letters), #4 opacity
+\newcommand\paulirain@sphere[4]{%
+  \begingroup
+  \tdplotsetmaincoords{70}{115}%
+  \begin{scope}[shift={(#1pt,#2pt)}, opacity=#4, scale=\paulirain@scale, tdplot_main_coords]
+    \fill[tdplot_screen_coords, black!3] (0,0) circle (0.45);
+    \draw[tdplot_screen_coords, black!55] (0,0) circle (0.45);
+    \tdplotdrawarc[black!25, dashed]{(0,0,0)}{0.45}{115}{295}{}{}
+    \tdplotdrawarc[black!45]{(0,0,0)}{0.45}{-65}{115}{}{}
+    \csname paulirain@axis#3\endcsname
+  \end{scope}%
+  \endgroup}
+\newcommand\paulirain@axisX{%
+  \draw[line width=1.8pt, paulirainX] (-0.45,0,0) -- (0.45,0,0);
+  \fill[paulirainX] (0.45,0,0) circle (1.3pt); \fill[paulirainX] (-0.45,0,0) circle (1.3pt);}
+\newcommand\paulirain@axisY{%
+  \draw[line width=1.8pt, paulirainY] (0,-0.45,0) -- (0,0.45,0);
+  \fill[paulirainY] (0,0.45,0) circle (1.3pt); \fill[paulirainY] (0,-0.45,0) circle (1.3pt);}
+\newcommand\paulirain@axisZ{%
+  \draw[line width=1.8pt, paulirainZ] (0,0,-0.45) -- (0,0,0.45);
+  \fill[paulirainZ] (0,0,0.45) circle (1.3pt); \fill[paulirainZ] (0,0,-0.45) circle (1.3pt);}
+
+\endinput

@@ -1,0 +1,17 @@
+% Demo of paulirain.sty: build with  pdflatex paulirain-demo.tex
+\documentclass{article}
+\usepackage[margin=15mm]{geometry}
+\usepackage{paulirain}
+\begin{document}
+\section*{Default}
+\paulirainpicture
+
+\section*{Other seed, more spheres, inside a tikzpicture}
+\begin{tikzpicture}
+  \draw[black!20] (0,0) rectangle (12cm,-4cm);
+  \paulirain[width=12cm, height=4cm, seed=7, spheres=0.35]
+\end{tikzpicture}
+
+\section*{All four Paulis, blue}
+\paulirainpicture[width=12cm, height=3cm, letters=IXYZ, color=paulirainZ, head color=paulirainZ!60!black]
+\end{document}
