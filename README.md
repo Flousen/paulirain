@@ -21,8 +21,10 @@ git clone <repository-url> "$(kpsewhich -var-value=TEXMFHOME)/tex/latex/paulirai
 
 `kpsewhich paulirain.sty` then prints the path of the package.
 
-Requirements: TikZ and `tikz-3dplot`, which are both in TeX Live. The engine must be pdfLaTeX or
-LuaLaTeX, because the package uses the expl3 random numbers.
+Requirements: TikZ and `tikz-3dplot`, which are both in TeX Live. It works with pdfLaTeX, XeLaTeX
+and LuaLaTeX (it uses the expl3 random numbers). Drawing the rain does not fix the random numbers of
+the rest of the document: afterwards the generator continues with a seed drawn from the document's
+own sequence.
 
 ## Usage
 

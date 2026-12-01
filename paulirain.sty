@@ -25,7 +25,9 @@
 % Extra keys: frame [0]  fps [10]. The animated rain does not match the still \paulirain.
 % Colours: paulirain (LMU green), paulirainX/Y/Z (axes; orange, green, blue).
 % Redefine them with \definecolor after loading the package.
-% Needs pdfTeX or LuaTeX (random numbers of expl3).
+% Works with pdfTeX, XeTeX and LuaTeX (needs the random numbers of expl3).
+% The rain reseeds the random generator while it draws, and then reseeds it with a number drawn
+% from the document's own sequence, so random numbers used elsewhere stay random.
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesExplPackage{paulirain}{2026-12-01}{0.1}{Matrix rain of Pauli letters with Bloch spheres}
 \RequirePackage{tikz}
@@ -95,6 +97,61 @@
   }
 
 % ---------------------------------------------------------------------------------------------
+% checks and the random seed
+\msg_new:nnn { paulirain } { pitch }
+  { The~keys~dx~and~dy~must~be~positive~(got~dx=#1,~dy=#2);~the~rain~is~not~drawn. }
+\msg_new:nnn { paulirain } { size }
+  { The~keys~width~and~height~must~not~be~negative~(got~width=#1,~height=#2);~the~rain~is~not~drawn. }
+\msg_new:nnn { paulirain } { length }
+  {
+    The~stream~lengths~must~satisfy~1~<=~min~length~<=~max~length~
+    (got~min~length=#1,~max~length=#2);~the~rain~is~not~drawn.
+  }
+
+\bool_new:N \l__paulirain_ok_bool
+\int_new:N  \l__paulirain_nextseed_int
+
+% are the keys usable? Sets \l__paulirain_ok_bool and reports what is wrong.
+\cs_new_protected:Npn \__paulirain_check:
+  {
+    \bool_set_true:N \l__paulirain_ok_bool
+    \bool_lazy_or:nnT
+      { \dim_compare_p:nNn { \l__paulirain_dx_dim } < { 0.01pt } }
+      { \dim_compare_p:nNn { \l__paulirain_dy_dim } < { 0.01pt } }
+      {
+        \msg_error:nnxx { paulirain } { pitch }
+          { \dim_use:N \l__paulirain_dx_dim } { \dim_use:N \l__paulirain_dy_dim }
+        \bool_set_false:N \l__paulirain_ok_bool
+      }
+    \bool_lazy_or:nnT
+      { \dim_compare_p:nNn { \l__paulirain_width_dim } < { 0pt } }
+      { \dim_compare_p:nNn { \l__paulirain_height_dim } < { 0pt } }
+      {
+        \msg_error:nnxx { paulirain } { size }
+          { \dim_use:N \l__paulirain_width_dim } { \dim_use:N \l__paulirain_height_dim }
+        \bool_set_false:N \l__paulirain_ok_bool
+      }
+    \bool_lazy_or:nnT
+      { \int_compare_p:nNn { \l__paulirain_minlen_int } < { 1 } }
+      { \int_compare_p:nNn { \l__paulirain_minlen_int } > { \l__paulirain_maxlen_int } }
+      {
+        \msg_error:nnxx { paulirain } { length }
+          { \int_use:N \l__paulirain_minlen_int } { \int_use:N \l__paulirain_maxlen_int }
+        \bool_set_false:N \l__paulirain_ok_bool
+      }
+  }
+
+% #1 with the rain's own seed. Before, a seed for later is drawn from the document's sequence; after,
+% the generator is reseeded with it, so the document's random numbers do not repeat on every build.
+\cs_new_protected:Npn \__paulirain_with_seed:n #1
+  {
+    \int_set:Nn \l__paulirain_nextseed_int { \int_rand:nn { 1 } { 1073741823 } }
+    \sys_gset_rand_seed:n { \l__paulirain_seed_int }
+    #1
+    \sys_gset_rand_seed:n { \l__paulirain_nextseed_int }
+  }
+
+% ---------------------------------------------------------------------------------------------
 % the rain
 \int_new:N  \l__paulirain_ncol_int
 \int_new:N  \l__paulirain_nrow_int
@@ -114,7 +171,6 @@
 
 \cs_new_protected:Npn \__paulirain_draw:
   {
-    \sys_gset_rand_seed:n { \l__paulirain_seed_int }
     \prop_clear:N \l__paulirain_spheres_prop
     \int_set:Nn \l__paulirain_ncol_int
       { \fp_eval:n { floor ( \dim_to_fp:n { \l__paulirain_width_dim } / \dim_to_fp:n { \l__paulirain_dx_dim } ) } }
@@ -223,7 +279,8 @@
   {
     \group_begin:
       \keys_set:nn { paulirain } {#1}
-      \__paulirain_draw:
+      \__paulirain_check:
+      \bool_if:NT \l__paulirain_ok_bool { \__paulirain_with_seed:n { \__paulirain_draw: } }
     \group_end:
   }
 
@@ -278,7 +335,6 @@
 % pass 1: streams with their spheres, and letters (the same for every frame)
 \cs_new_protected:Npn \__paulirain_setup:
   {
-    \sys_gset_rand_seed:n { \l__paulirain_seed_int }
     \prop_clear:N \l__paulirain_xpos_prop
     \prop_clear:N \l__paulirain_stream_prop
     \prop_clear:N \l__paulirain_letter_prop
@@ -354,6 +410,13 @@
 \cs_new_protected:Npn \__paulirain_frame:
   {
     \__paulirain_setup:
+    % frame in 0 ... P-1, also for negative frames: the distances below are then never negative
+    \int_set:Nn \l__paulirain_frame_int
+      {
+        \int_mod:nn
+          { \int_mod:nn { \l__paulirain_frame_int } { \l__paulirain_period_int } + \l__paulirain_period_int }
+          { \l__paulirain_period_int }
+      }
     \use:x
       {
         \exp_not:N \paulirain@begin
@@ -407,9 +470,7 @@
         % a sphere of the brighter stream at this cell: same phase and same distance from the head
         \int_set:Nn \l__paulirain_phase_int
           {
-            \int_mod:nn
-              { \int_mod:nn { #2 - \l__paulirain_frame_int } { \l__paulirain_period_int } + \l__paulirain_period_int }
-              { \l__paulirain_period_int }
+            \int_mod:nn { #2 - \l__paulirain_frame_int + \l__paulirain_period_int } { \l__paulirain_period_int }
           }
         \tl_set:Nx \l__paulirain_key_tl { #1 , \int_use:N \l__paulirain_phase_int }
         \bool_set_false:N \l__paulirain_free_bool  % here: true = draw a sphere
@@ -442,7 +503,8 @@
   {
     \group_begin:
       \keys_set:nn { paulirain } {#1}
-      \__paulirain_frame:
+      \__paulirain_check:
+      \bool_if:NT \l__paulirain_ok_bool { \__paulirain_with_seed:n { \__paulirain_frame: } }
     \group_end:
   }
 
@@ -461,11 +523,15 @@
       {
         \group_begin:
           \keys_set:nn { paulirain } {#1}
-          \__paulirain_grid:
-          \use:x
+          \__paulirain_check:
+          \bool_if:NT \l__paulirain_ok_bool
             {
-              \exp_not:N \__paulirain_animate:nnn { \exp_not:n {#1} }
-                { \int_use:N \l__paulirain_period_int } { \exp_not:V \l__paulirain_fps_tl }
+              \__paulirain_grid:
+              \use:x
+                {
+                  \exp_not:N \__paulirain_animate:nnn { \exp_not:n {#1} }
+                    { \int_use:N \l__paulirain_period_int } { \exp_not:V \l__paulirain_fps_tl }
+                }
             }
         \group_end:
       }
@@ -490,10 +556,13 @@
   \node[text=#5, text opacity=#4, font=\paulirain@font] at (#1pt,#2pt) {#3};}
 
 % #1 x, #2 y (pt), #3 Pauli letter (axis; none for other letters), #4 opacity
+% The sphere is one transparency group, so the opacity applies to it as a whole and the places where
+% its parts overlap (outline on fill, axis on arcs, dots on axis) are not darker.
 \newcommand\paulirain@sphere[4]{%
   \begingroup
   \tdplotsetmaincoords{70}{115}%
-  \begin{scope}[shift={(#1pt,#2pt)}, opacity=#4, scale=\paulirain@scale, tdplot_main_coords]
+  \begin{scope}[shift={(#1pt,#2pt)}, opacity=#4, transparency group,
+      scale=\paulirain@scale, tdplot_main_coords]
     \fill[tdplot_screen_coords, black!3] (0,0) circle (0.45);
     \draw[tdplot_screen_coords, black!55] (0,0) circle (0.45);
     \tdplotdrawarc[black!25, dashed]{(0,0,0)}{0.45}{115}{295}{}{}
