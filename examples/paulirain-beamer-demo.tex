@@ -1,5 +1,6 @@
 % Demo of paulirain.sty: a beamer deck whose title page shows the Pauli rain animated.
-% Build:  latexmk -pdf paulirain-beamer-demo.tex   (or pdflatex twice: remember picture)
+% Build in this folder with  latexmk paulirain-beamer-demo.tex  (latexmkrc finds ../paulirain.sty;
+% it runs pdflatex twice, which 'remember picture' needs).
 %
 % The animation uses the animate package (JavaScript in the PDF). It loops forever in Acrobat
 % Reader, PDF-XChange, Foxit and Firefox >= 130, and partly in Okular. Viewers without JavaScript
@@ -7,6 +8,7 @@
 \documentclass[aspectratio=169]{beamer}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
+\usepackage{url}
 \usepackage{animate}    % load before using \paulirainanimation
 \usepackage{paulirain}
 \setbeamertemplate{navigation symbols}{}
@@ -33,7 +35,7 @@
 
 \title{Pauli rain}
 \subtitle{An animated title page with the animate package}
-\author{\texttt{tools/paulirain}}
+\author{\url{https://github.com/Flousen/paulirain}}
 \date{\today}
 
 \begin{document}

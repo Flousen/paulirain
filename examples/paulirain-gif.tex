@@ -1,0 +1,17 @@
+% Frames of the animated rain, one frame per page, for make-gif.sh (which turns them into a GIF and
+% a WebM). Every page is one frame of \paulirainframe; together the pages form one seamless loop.
+% The 3 mm border is rendered white, so the GIF looks the same in light and dark mode.
+\documentclass[tikz, border=3mm]{standalone}
+\usepackage{paulirain}
+
+% keys for every frame and for the frame count (size, seed, spheres, ...)
+\paulirainset{width=150mm, height=60mm}
+\paulirainframecount{\rainframes}
+
+\begin{document}
+\foreach \f in {1,...,\rainframes} {%
+  \begin{tikzpicture}
+    \paulirainframe[frame=\f-1]
+  \end{tikzpicture}%
+}
+\end{document}

@@ -5,7 +5,10 @@ stream has a dark head and a tail that fades upwards. Some tail letters are draw
 spheres, each showing the axis of its Pauli operator: X orange, Y green, Z blue.
 No two spheres touch, not even diagonally.
 
-![preview](preview.png)
+![The animated Pauli rain](images/paulirain.gif)
+
+The rain works as a still picture or as a looping animation in the PDF, for example on a beamer
+title page. The GIF above is made from the package with [`examples/make-gif.sh`](examples/make-gif.sh).
 
 The pattern comes from a fixed seed, so every build draws the same picture. Change `seed` to get
 another pattern.
@@ -16,7 +19,7 @@ The package is the single file `paulirain.sty`. Either copy it next to your docu
 visible to every document on the machine by cloning this repository into your TEXMFHOME:
 
 ```sh
-git clone <repository-url> "$(kpsewhich -var-value=TEXMFHOME)/tex/latex/paulirain"
+git clone https://github.com/Flousen/paulirain.git "$(kpsewhich -var-value=TEXMFHOME)/tex/latex/paulirain"
 ```
 
 `kpsewhich paulirain.sty` then prints the path of the package.
@@ -40,6 +43,9 @@ own sequence.
 \end{tikzpicture}
 ```
 
+`\paulirainset{keys}` sets keys for all following commands (within the current group), so keys
+shared by several commands need to be written only once.
+
 Use `\paulirain` inside a `scope` to place the rain, for example on a beamer title page:
 
 ```latex
@@ -48,11 +54,37 @@ Use `\paulirain` inside a `scope` to place the rain, for example on a beamer tit
 \end{scope}
 ```
 
-`paulirain-demo.tex` shows three variants: the default, another seed with more spheres, and all
-four Paulis in blue. Build it with `pdflatex paulirain-demo.tex`.
+![A still rain](images/preview.png)
 
-`paulirain-beamer-demo.tex` is a two-slide beamer deck with an animated rain on the title page
-(see [Animation](#animation)). Build it with `latexmk -pdf paulirain-beamer-demo.tex`.
+## Examples
+
+The folder [`examples/`](examples/) contains:
+
+| File | What it shows |
+|---|---|
+| [`paulirain-demo.tex`](examples/paulirain-demo.tex) | three still variants: the default, another seed with more spheres, and all four Paulis in blue |
+| [`paulirain-beamer-demo.tex`](examples/paulirain-beamer-demo.tex) | a two-slide beamer deck with an animated rain on the title page (see [Animation](#animation)) |
+| [`paulirain-gif.tex`](examples/paulirain-gif.tex) | every frame of the animation on its own page |
+| [`make-gif.sh`](examples/make-gif.sh) | turns `paulirain-gif.tex` into `images/paulirain.gif` and `images/paulirain.webm` |
+
+Build the two demos in the `examples` folder with
+
+```sh
+cd examples
+latexmk
+```
+
+The `latexmkrc` there makes the examples use the `paulirain.sty` of the repository, so they build
+even when the package is not installed. Use `latexmk -lualatex` for LuaLaTeX.
+
+To make the GIF and the WebM again, for example after changing the keys in `paulirain-gif.tex`, run
+
+```sh
+examples/make-gif.sh          # 10 frames per second, 120 dpi
+examples/make-gif.sh 12 150   # 12 frames per second, 150 dpi
+```
+
+It needs `latexmk` (with pdfLaTeX), `pdftoppm` (poppler-utils) and `ffmpeg`.
 
 ## Animation
 
@@ -90,6 +122,7 @@ P = rows + 1 + `max length` frames every stream is back at its start, so the loo
 | `\paulirainframe[keys]` | one frame inside a `tikzpicture`, top left corner at (0,0) |
 | `frame` (default `0`) | frame number for `\paulirainframe` |
 | `fps` (default `10`) | frames per second for `\paulirainanimation` |
+| `\paulirainframecount[keys]{\cs}` | defines `\cs` as the number of frames P, e.g. to loop over `\paulirainframe` yourself |
 
 Inside a `remember picture, overlay` tikzpicture (a beamer title page), typeset the animation into a
 box first. Otherwise its frames inherit `overlay` and lose their size:
@@ -103,7 +136,11 @@ box first. Otherwise its frames inherit `overlay` and lose their size:
 \end{tikzpicture}
 ```
 
-`paulirain-beamer-demo.tex` places the animation on its title page this way.
+`examples/paulirain-beamer-demo.tex` places the animation on its title page this way.
+
+With XeLaTeX, an animation saved into a box like this runs out of TeX memory ("TeX capacity
+exceeded"). Use pdfLaTeX or LuaLaTeX for such slides. With XeLaTeX, `\paulirainanimation` works
+when it is used directly, not saved into a box.
 
 ## Keys
 
@@ -142,3 +179,12 @@ below the area) and a length. Going up from the head, the letters fade linearly.
 tail becomes a sphere with probability `spheres`, unless a sphere already sits in one of the eight
 neighbouring cells. The spheres use the projection `\tdplotsetmaincoords{70}{115}`; the package
 sets it only locally, so your own `tikz-3dplot` settings stay unchanged.
+
+## Licence
+
+Copyright © 2026 Florian Krötz.
+
+This work may be distributed and/or modified under the conditions of the
+[LaTeX Project Public License](https://www.latex-project.org/lppl/), version 1.3c or (at your
+option) any later version; see [`LICENSE`](LICENSE). It has the LPPL maintenance status
+"maintained"; the Current Maintainer is Florian Krötz.

@@ -10,5 +10,9 @@
 *.toc
 *.vrb
 build/
-# built demos (build them from the .tex files)
+# built examples (build them from the .tex files)
 *.pdf
+# editor and OS files
+.vscode/
+.DS_Store
+*~

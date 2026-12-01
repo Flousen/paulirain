@@ -1,4 +1,15 @@
 % paulirain.sty -- "Matrix"-style rain of Pauli letters, some drawn as small Bloch spheres.
+% https://github.com/Flousen/paulirain
+%
+% Copyright (C) 2026 Florian Krötz
+%
+% This work may be distributed and/or modified under the conditions of the LaTeX Project Public
+% License, either version 1.3c of this license or (at your option) any later version. The latest
+% version of this license is in https://www.latex-project.org/lppl.txt and version 1.3c or later is
+% part of all distributions of LaTeX version 2008 or later.
+%
+% This work has the LPPL maintenance status `maintained'. The Current Maintainer of this work is
+% Florian Krötz. This work consists of the file paulirain.sty.
 %
 % Columns of letters (default X, Y, Z) fall down; each stream has a dark head and a tail that fades
 % upwards. Some letters are replaced by a small Bloch sphere with the axis of that Pauli operator.
@@ -8,6 +19,7 @@
 %   \usepackage{paulirain}
 %   \paulirainpicture[width=90mm, height=70mm]      % a picture of its own (a box)
 %   \paulirain[width=90mm, height=70mm, seed=7]     % inside a tikzpicture, top left corner at (0,0)
+%   \paulirainset{width=90mm, seed=7}               % keys for all following commands
 %
 % Keys (defaults in brackets):
 %   seed [2026]  width [90mm]  height [70mm]  dx [4.6mm] dy [4.4mm] (column and row pitch)
@@ -22,6 +34,7 @@
 % and no seam):
 %   \paulirainframe[frame=5, ...]                  % one frame, inside a tikzpicture
 %   \paulirainanimation[fps=10, ...]               % looping animation; needs \usepackage{animate}
+%   \paulirainframecount[...]{\n}                  % defines \n as the number of frames P
 % Extra keys: frame [0]  fps [10]. The animated rain does not match the still \paulirain.
 % Colours: paulirain (LMU green), paulirainX/Y/Z (axes; orange, green, blue).
 % Redefine them with \definecolor after loading the package.
@@ -275,6 +288,9 @@
       }
   }
 
+% sets keys for all following commands (in the current group)
+\NewDocumentCommand \paulirainset { m } { \keys_set:nn { paulirain } {#1} }
+
 \NewDocumentCommand \paulirain { O{} }
   {
     \group_begin:
@@ -506,6 +522,16 @@
       \__paulirain_check:
       \bool_if:NT \l__paulirain_ok_bool { \__paulirain_with_seed:n { \__paulirain_frame: } }
     \group_end:
+  }
+
+% defines #2 as the number of frames of the loop for the keys #1
+\NewDocumentCommand \paulirainframecount { O{} m }
+  {
+    \group_begin:
+      \keys_set:nn { paulirain } {#1}
+      \__paulirain_check:
+      \bool_if:NT \l__paulirain_ok_bool { \__paulirain_grid: }
+    \exp_args:NNNe \group_end: \tl_set:Nn #2 { \int_use:N \l__paulirain_period_int }
   }
 
 % #1 keys, #2 number of frames, #3 frames per second

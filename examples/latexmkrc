@@ -1,0 +1,5 @@
+# Build the examples with  latexmk  (in this folder).
+# The examples use the paulirain.sty of this repository, one folder up, even if it is not installed.
+ensure_path('TEXINPUTS', '../');
+$pdf_mode = 1;
+@default_files = ('paulirain-demo.tex', 'paulirain-beamer-demo.tex');
