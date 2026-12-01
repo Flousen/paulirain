@@ -9,7 +9,8 @@
 % part of all distributions of LaTeX version 2008 or later.
 %
 % This work has the LPPL maintenance status `maintained'. The Current Maintainer of this work is
-% Florian Krötz. This work consists of the file paulirain.sty.
+% Florian Krötz. This work consists of the files paulirain.sty and README.md and of all files in
+% the folders examples/ and images/.
 %
 % Columns of letters (default X, Y, Z) fall down; each stream has a dark head and a tail that fades
 % upwards. Some letters are replaced by a small Bloch sphere with the axis of that Pauli operator.
@@ -530,8 +531,12 @@
     \group_begin:
       \keys_set:nn { paulirain } {#1}
       \__paulirain_check:
-      \bool_if:NT \l__paulirain_ok_bool { \__paulirain_grid: }
-    \exp_args:NNNe \group_end: \tl_set:Nn #2 { \int_use:N \l__paulirain_period_int }
+      \bool_if:NTF \l__paulirain_ok_bool
+        {
+          \__paulirain_grid:
+          \exp_args:NNNe \group_end: \tl_set:Nn #2 { \int_use:N \l__paulirain_period_int }
+        }
+        { \group_end: }  % invalid keys (already reported): leave #2 alone
   }
 
 % #1 keys, #2 number of frames, #3 frames per second

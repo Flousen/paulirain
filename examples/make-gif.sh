@@ -26,7 +26,7 @@ echo "Typesetting the frames ..."
 (cd "$here" && latexmk -interaction=nonstopmode -halt-on-error -outdir="$tmp" \
   paulirain-gif.tex >"$tmp/latexmk.out" 2>&1) || {
   echo "make-gif.sh: latexmk failed, see the log:" >&2
-  tail -n 30 "$tmp/paulirain-gif.log" >&2
+  tail -n 30 "$tmp/latexmk.out" "$tmp/paulirain-gif.log" >&2 2>/dev/null || true
   exit 1
 }
 
