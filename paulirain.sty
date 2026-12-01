@@ -592,7 +592,15 @@
 \newcommand\paulirain@sphere[4]{%
   \begingroup
   \tdplotsetmaincoords{70}{115}%
-  \begin{scope}[shift={(#1pt,#2pt)}, opacity=#4, transparency group,
+  % pgf gives a transparency group the size of the picture so far. In an overlay picture (e.g. a
+  % beamer title page with remember picture) that size is empty, and the group would not be drawn
+  % at all; there the sphere is drawn without the group.
+  \ifdim\pgf@picminx=16000pt
+    \def\paulirain@group{}%
+  \else
+    \def\paulirain@group{transparency group}%
+  \fi
+  \begin{scope}[shift={(#1pt,#2pt)}, opacity=#4, \paulirain@group,
       scale=\paulirain@scale, tdplot_main_coords]
     \fill[tdplot_screen_coords, black!3] (0,0) circle (0.45);
     \draw[tdplot_screen_coords, black!55] (0,0) circle (0.45);
