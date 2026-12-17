@@ -28,6 +28,7 @@
 %   min length [4]  max length [11] (letters per stream)  double streams [0.33] (share of columns
 %   with two streams)  spheres [0.22] (chance that a tail letter becomes a sphere)
 %   sphere scale [0.5] (sphere radius 0.45cm * scale)  sphere min opacity [0.3]  sphere max opacity [0.55]
+%   sphere fill [black!3]  sphere line [black!55] (outline; the equator is mixed from line and fill)
 %   color [paulirain] (tail)  head color [paulirain!60!black]  font [\ttfamily\bfseries]
 %
 % Animation (own algorithm: letters stay in fixed cells, streams move down one row per frame,
@@ -71,6 +72,8 @@
 \tl_new:N  \l__paulirain_color_tl
 \tl_new:N  \l__paulirain_headcolor_tl
 \tl_new:N  \l__paulirain_font_tl
+\tl_new:N  \l__paulirain_spherefill_tl
+\tl_new:N  \l__paulirain_sphereline_tl
 
 \keys_define:nn { paulirain }
   {
@@ -100,6 +103,10 @@
     sphere~min~opacity .initial:n = 0.3 ,
     sphere~max~opacity .fp_set:N = \l__paulirain_opmax_fp ,
     sphere~max~opacity .initial:n = 0.55 ,
+    sphere~fill       .tl_set:N  = \l__paulirain_spherefill_tl ,
+    sphere~fill       .initial:n = black!3 ,
+    sphere~line       .tl_set:N  = \l__paulirain_sphereline_tl ,
+    sphere~line       .initial:n = black!55 ,
     letters           .tl_set:N  = \l__paulirain_letters_tl ,
     letters           .initial:n = XYZ ,
     color             .tl_set:N  = \l__paulirain_color_tl ,
@@ -182,6 +189,8 @@
 
 \cs_new:Npn \paulirain@font { \l__paulirain_font_tl }
 \cs_new:Npn \paulirain@scale { \fp_use:N \l__paulirain_scale_fp }
+\cs_new:Npn \paulirain@spherefill { \l__paulirain_spherefill_tl }
+\cs_new:Npn \paulirain@sphereline { \l__paulirain_sphereline_tl }
 
 \cs_new_protected:Npn \__paulirain_draw:
   {
@@ -592,6 +601,9 @@
 \newcommand\paulirain@sphere[4]{%
   \begingroup
   \tdplotsetmaincoords{70}{115}%
+  % named colours, so the equator can mix line and fill (with the defaults: about black!45 and black!25)
+  \colorlet{paulirain@sfill}{\paulirain@spherefill}%
+  \colorlet{paulirain@sline}{\paulirain@sphereline}%
   % pgf gives a transparency group the size of the picture so far. In an overlay picture (e.g. a
   % beamer title page with remember picture) that size is empty, and the group would not be drawn
   % at all; there the sphere is drawn without the group.
@@ -602,10 +614,10 @@
   \fi
   \begin{scope}[shift={(#1pt,#2pt)}, opacity=#4, \paulirain@group,
       scale=\paulirain@scale, tdplot_main_coords]
-    \fill[tdplot_screen_coords, black!3] (0,0) circle (0.45);
-    \draw[tdplot_screen_coords, black!55] (0,0) circle (0.45);
-    \tdplotdrawarc[black!25, dashed]{(0,0,0)}{0.45}{115}{295}{}{}
-    \tdplotdrawarc[black!45]{(0,0,0)}{0.45}{-65}{115}{}{}
+    \fill[tdplot_screen_coords, paulirain@sfill] (0,0) circle (0.45);
+    \draw[tdplot_screen_coords, paulirain@sline] (0,0) circle (0.45);
+    \tdplotdrawarc[paulirain@sline!45!paulirain@sfill, dashed]{(0,0,0)}{0.45}{115}{295}{}{}
+    \tdplotdrawarc[paulirain@sline!80!paulirain@sfill]{(0,0,0)}{0.45}{-65}{115}{}{}
     \csname paulirain@axis#3\endcsname
   \end{scope}%
   \endgroup}

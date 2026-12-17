@@ -7,8 +7,14 @@ No two spheres touch, not even diagonally.
 
 ![The animated Pauli rain](images/paulirain.gif)
 
+The same rain in the look of the film, with green letters and white heads on black
+([`examples/paulirain-matrix.tex`](examples/paulirain-matrix.tex)):
+
+![The animated Pauli rain on black](images/paulirain-matrix.gif)
+
 The rain works as a still picture or as a looping animation in the PDF, for example on a beamer
-title page. The GIF above is made from the package with [`examples/make-gif.sh`](examples/make-gif.sh).
+title page. Both GIFs above are made from the package with
+[`examples/make-gif.sh`](examples/make-gif.sh).
 
 The animation runs on JavaScript in the PDF, so only some viewers play it:
 
@@ -79,7 +85,8 @@ The folder [`examples/`](examples/) contains:
 | [`paulirain-demo.tex`](examples/paulirain-demo.tex) | three still variants: the default, another seed with more spheres, and all four Paulis in blue |
 | [`paulirain-beamer-demo.tex`](examples/paulirain-beamer-demo.tex) | a two-slide beamer deck with an animated rain on the title page (see [Animation](#animation)) |
 | [`paulirain-gif.tex`](examples/paulirain-gif.tex) | every frame of the animation on its own page |
-| [`make-gif.sh`](examples/make-gif.sh) | turns `paulirain-gif.tex` into `images/paulirain.gif` and `images/paulirain.webm` |
+| [`paulirain-matrix.tex`](examples/paulirain-matrix.tex) | the same frames in the look of the film: green on black, white heads |
+| [`make-gif.sh`](examples/make-gif.sh) | turns such a file of frames into a GIF and a WebM in `images/` |
 
 Build the two demos in the `examples` folder with
 
@@ -94,9 +101,13 @@ even when the package is not installed. Use `latexmk -lualatex` for LuaLaTeX.
 To make the GIF and the WebM again, for example after changing the keys in `paulirain-gif.tex`, run
 
 ```sh
-examples/make-gif.sh          # 10 frames per second, 120 dpi
-examples/make-gif.sh 12 150   # 12 frames per second, 150 dpi
+examples/make-gif.sh                           # 10 frames per second, 120 dpi
+examples/make-gif.sh 12 150                    # 12 frames per second, 150 dpi
+examples/make-gif.sh 10 120 paulirain-matrix   # images/paulirain-matrix.gif and .webm
 ```
+
+A file that contains the line `% make-gif: dark`, like `paulirain-matrix.tex`, gets black padding
+and a soft glow around the letters.
 
 It needs `latexmk` (with pdfLaTeX), `pdftoppm` (poppler-utils) and `ffmpeg`.
 
@@ -164,6 +175,8 @@ when it is used directly, not saved into a box.
 | `spheres` | `0.22` | chance that a tail letter becomes a sphere (fewer appear, because spheres may not touch) |
 | `sphere scale` | `0.5` | sphere radius = 0.45 cm × scale |
 | `sphere min opacity`, `sphere max opacity` | `0.3`, `0.55` | sphere opacity, from the end of the tail to the head |
+| `sphere fill` | `black!3` | fill colour of the spheres |
+| `sphere line` | `black!55` | outline colour of the spheres; the equator is mixed from `sphere line` and `sphere fill` |
 | `color` | `paulirain` | colour of the tail letters |
 | `head color` | `paulirain!60!black` | colour of the head letter |
 | `font` | `\ttfamily\bfseries` | font of the letters |
