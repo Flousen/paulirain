@@ -6,7 +6,7 @@
 *.nav
 *.out
 *.snm
-*.synctex.gz
+*.synctex*
 *.toc
 *.vrb
 build/

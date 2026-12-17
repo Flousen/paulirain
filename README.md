@@ -10,6 +10,20 @@ No two spheres touch, not even diagonally.
 The rain works as a still picture or as a looping animation in the PDF, for example on a beamer
 title page. The GIF above is made from the package with [`examples/make-gif.sh`](examples/make-gif.sh).
 
+The animation runs on JavaScript in the PDF, so only some viewers play it:
+
+| PDF viewer | Animation |
+|---|---|
+| Adobe Acrobat Reader | plays and loops |
+| PDF-XChange Editor | plays and loops |
+| Foxit PDF Reader | plays and loops |
+| Firefox, built-in viewer (version 130 or later) | plays and loops |
+| Okular | partly; test before the talk |
+| pdfpc | first frame as a still picture |
+| Preview (macOS) | first frame as a still picture |
+| evince / GNOME Document Viewer | first frame as a still picture |
+| Chrome, built-in viewer | first frame as a still picture |
+
 The pattern comes from a fixed seed, so every build draws the same picture. Change `seed` to get
 another pattern.
 
@@ -98,13 +112,7 @@ load yourself:
 \paulirainanimation[width=86mm, height=82mm, fps=10]   % a box of width x height
 ```
 
-The animation runs on JavaScript in the PDF:
-
-| Viewer | Result |
-|---|---|
-| Acrobat Reader, PDF-XChange, Foxit, Firefox ≥ 130 (built-in viewer) | plays and loops |
-| Okular | partly; test before the talk |
-| pdfpc, Preview, evince, Chrome's built-in viewer | the first frame as a still picture |
+The [viewer table at the top](#paulirain) lists which PDF viewers play the animation.
 
 The animated rain uses its own algorithm, so it does not match the still `\paulirain` with the
 same seed. Letters stay in fixed cells, and the streams move down over them one row per frame like
